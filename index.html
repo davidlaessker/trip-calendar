@@ -79,6 +79,8 @@ button.primary:focus-visible, .country:focus-visible, .city:focus-visible, .icon
 .tool { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
 .tool.active { border-color: var(--ink); }
 .tool:hover { background: var(--paper-2); }
+.plane { width: 16px; text-align: center; flex: none; font-size: 15px; line-height: 1; }
+.day .plane-mark { position: absolute; top: 6px; right: 8px; font-size: 15px; line-height: 1; }
 .eraser { width: 16px; height: 16px; border-radius: 4px; border: 1px dashed var(--muted); flex: none; }
 
 .totals { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -135,7 +137,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   <h1>Winter East Asia Planner</h1>
   <div class="range">27 Dec 2026 to 16 Jan 2027 · 21 days</div>
   <div class="spacer"></div>
-  <div class="hint">Pick a country or city on the left, then click or drag across days to paint. Drag a painted day to move it. Double-click a day for city and notes. Shift-drag moves a whole run.</div>
+  <div class="hint">Pick a country or city on the left, then click or drag across days to paint. Drag a painted day to move it. Double-click a day for city and notes. Shift-drag moves a whole run. Travel day marks a flight with ✈.</div>
 </header>
 
 <div class="app">
@@ -151,6 +153,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     </div>
     <div class="panel">
       <h2>Tools</h2>
+      <div class="tool" id="travelTool" tabindex="0"><span class="plane">✈</span><span>Travel day</span></div>
       <div class="tool" id="eraserTool" tabindex="0"><span class="eraser"></span><span>Eraser</span></div>
     </div>
   </aside>
@@ -190,7 +193,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   });
 
   let state = loadState();
-  let brush = { country: state.countries[0].id, city: null, eraser: false };
+  let brush = { country: state.countries[0].id, city: null, eraser: false, travel: false };
 
   function loadState() {
     try {
@@ -246,7 +249,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     const root = document.getElementById("countries");
     root.innerHTML = "";
     for (const c of state.countries) {
-      const row = el("div", "country" + (brush.country === c.id && !brush.city && !brush.eraser ? " active" : ""));
+      const row = el("div", "country" + (brush.country === c.id && !brush.city && !brush.eraser && !brush.travel ? " active" : ""));
       row.tabIndex = 0;
       row.append(swatch(c.color), el("span", "name", c.name), el("span", "count", countDays(c.id) + "d"));
       const del = el("button", "iconbtn", "×"); del.title = "Remove country";
@@ -258,7 +261,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 
       const cities = el("div", "cities");
       for (const city of c.cities) {
-        const cr = el("div", "city" + (brush.country === c.id && brush.city === city.id && !brush.eraser ? " active" : ""));
+        const cr = el("div", "city" + (brush.country === c.id && brush.city === city.id && !brush.eraser && !brush.travel ? " active" : ""));
         cr.tabIndex = 0;
         cr.append(swatch(shadeColor(c.color, city.shade)), el("span", "name", city.name), el("span", "count", countDays(c.id, city.id) + "d"));
         const cd = el("button", "iconbtn", "×"); cd.title = "Remove city";
@@ -279,6 +282,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
       root.append(cities);
     }
     document.getElementById("eraserTool").classList.toggle("active", brush.eraser);
+    document.getElementById("travelTool").classList.toggle("active", brush.travel);
   }
 
   function renderTotals() {
@@ -323,6 +327,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
         cell.append(el("div", "country-name", c.name));
         if (city) cell.append(el("div", "city-name", city.name));
       }
+      if (d.travel) { const pm = el("div", "plane-mark", "✈"); pm.title = "Travel day"; cell.append(pm); }
       if (d.note) cell.append(el("div", "note", d.note));
       root.append(cell);
     }
@@ -333,7 +338,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   function countDays(cid, cityId) {
     return state.days.filter(d => d.country === cid && (cityId == null || d.city === cityId)).length;
   }
-  function setBrush(country, city) { brush = { country, city, eraser: false }; renderRail(); }
+  function setBrush(country, city) { brush = { country, city, eraser: false, travel: false }; renderRail(); }
   function slug(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6); }
   function addCountry(name, color) {
     state.countries.push({ id: slug(name), name, color, cities: [] });
@@ -344,7 +349,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     if (!confirm(`Remove ${c.name} and clear its ${countDays(id)} days?`)) return;
     state.countries = state.countries.filter(x => x.id !== id);
     for (const d of state.days) if (d.country === id) { d.country = null; d.city = null; }
-    if (brush.country === id) brush = { country: state.countries[0]?.id ?? null, city: null, eraser: false };
+    if (brush.country === id) brush = { country: state.countries[0]?.id ?? null, city: null, eraser: false, travel: false };
     render();
   }
   function addCity(cid, name) {
@@ -364,7 +369,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 
   function paint(i) {
     const d = state.days[i];
-    if (brush.eraser) { d.country = null; d.city = null; return; }
+    if (brush.eraser) { d.country = null; d.city = null; d.travel = false; return; }
     if (!brush.country) return;
     d.country = brush.country; d.city = brush.city;
   }
@@ -390,6 +395,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     if (!cell) return;
     closePop();
     const i = idx(cell);
+    if (brush.travel) { state.days[i].travel = !state.days[i].travel; render(); return; }
     const painted = cell.classList.contains("painted");
     if (painted && !brush.eraser) {
       const [a, b] = e.shiftKey ? runAround(i) : [i, i];
@@ -440,7 +446,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 
   function moveRun(from, len, to, payload) {
     const displaced = state.days.slice(to, to + len).map(d => ({ ...d }));
-    for (let j = 0; j < len; j++) state.days[from + j] = { country: null, city: null, note: "" };
+    for (let j = 0; j < len; j++) state.days[from + j] = { country: null, city: null, note: "", travel: false };
     for (let j = 0; j < len; j++) state.days[to + j] = payload[j];
     const vacated = [];
     for (let j = from; j < from + len; j++) if (j < to || j >= to + len) vacated.push(j);
@@ -503,7 +509,10 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   };
   document.getElementById("newCountryName").onkeydown = e => { if (e.key === "Enter") document.getElementById("addCountry").onclick(); };
   const eraser = document.getElementById("eraserTool");
-  eraser.onclick = () => { brush.eraser = !brush.eraser; renderRail(); };
+  eraser.onclick = () => { brush.eraser = !brush.eraser; brush.travel = false; renderRail(); };
+  const travel = document.getElementById("travelTool");
+  travel.onclick = () => { brush.travel = !brush.travel; brush.eraser = false; renderRail(); };
+  travel.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); travel.onclick(); } };
   eraser.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); eraser.onclick(); } };
 
   document.getElementById("resetBtn").onclick = () => {
@@ -520,7 +529,8 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
       const c = countryById(d.country), city = cityOf(c, d.city);
       const fa = dateOf(a), fb = dateOf(b);
       const span = a === b ? `${fa.getDate()} ${MONTHS[fa.getMonth()]}` : `${fa.getDate()} ${MONTHS[fa.getMonth()]} to ${fb.getDate()} ${MONTHS[fb.getMonth()]}`;
-      lines.push(`${span}: ${c.name}${city ? " / " + city.name : ""} (${b - a + 1}d)`);
+      const flights = state.days.slice(a, b + 1).map((x, k) => x.travel ? dateOf(a + k).getDate() : null).filter(Boolean);
+      lines.push(`${span}: ${c.name}${city ? " / " + city.name : ""} (${b - a + 1}d)${flights.length ? " ✈ " + flights.join(", ") : ""}`);
       i = b + 1;
     }
     const text = lines.join("\n") || "Nothing planned yet.";
