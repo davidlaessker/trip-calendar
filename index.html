@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter East Asia Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #F7F5EF;
+  --paper-2: #EEEBE2;
+  --ink: #1B1A17;
+  --muted: #8A857A;
+  --line: #D9D4C7;
+  --cell: #FFFFFF;
+  --shadow: 0 1px 2px rgba(27,26,23,.08), 0 6px 18px rgba(27,26,23,.06);
+  --display: "Fraunces", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #17171A; --paper-2: #202024; --ink: #EDEAE2; --muted: #9A958B;
+    --line: #34343A; --cell: #1F1F24;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #17171A; --paper-2: #202024; --ink: #EDEAE2; --muted: #9A958B;
+  --line: #34343A; --cell: #1F1F24;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  min-height: 100vh; padding: 28px 24px 60px;
+  -webkit-user-select: none; user-select: none;
+}
+header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 20px; }
+h1 { font-family: var(--display); font-weight: 500; font-size: 34px; margin: 0; letter-spacing: -.01em; }
+.range { font-family: var(--mono); color: var(--muted); font-size: 13px; }
+.spacer { flex: 1; }
+.hint { color: var(--muted); font-size: 12px; max-width: 46ch; }
+
+.app { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: start; }
+@media (max-width: 860px) { .app { grid-template-columns: 1fr; } }
+
+.rail { display: flex; flex-direction: column; gap: 16px; }
+.panel { background: var(--cell); border: 1px solid var(--line); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); }
+.panel h2 { margin: 0 0 10px; font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.countries { display: flex; flex-direction: column; gap: 6px; }
+.country { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
+.country:hover { background: var(--paper-2); }
+.country.active { border-color: var(--ink); }
+.swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+.country .name { flex: 1; font-weight: 500; }
+.country .count { font-family: var(--mono); color: var(--muted); font-size: 12px; }
+.cities { margin: 4px 0 0 24px; display: flex; flex-direction: column; gap: 3px; }
+.city { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid transparent; }
+.city:hover { background: var(--paper-2); }
+.city.active { border-color: var(--ink); }
+.city .swatch { width: 11px; height: 11px; }
+.city .name { flex: 1; }
+.city .count { font-family: var(--mono); color: var(--muted); font-size: 11px; }
+.iconbtn { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 3px; font: 500 13px var(--mono); line-height: 1; border-radius: 4px; }
+.iconbtn:hover { color: var(--ink); background: var(--paper-2); }
+.addrow { display: flex; gap: 6px; margin-top: 8px; }
+input[type=text] {
+  flex: 1; min-width: 0; font: 13px var(--sans); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+}
+input[type=text]:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+input[type=color] { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: var(--cell); cursor: pointer; }
+button.primary { font: 500 13px var(--sans); color: var(--paper); background: var(--ink); border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button.primary:focus-visible, .country:focus-visible, .city:focus-visible, .iconbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.tool { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
+.tool.active { border-color: var(--ink); }
+.tool:hover { background: var(--paper-2); }
+.eraser { width: 16px; height: 16px; border-radius: 4px; border: 1px dashed var(--muted); flex: none; }
+
+.totals { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.tot { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; background: var(--cell); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.tot b { font: 500 22px var(--display); }
+.tot span { color: var(--muted); font-size: 12px; }
+.tot .bar { width: 6px; align-self: stretch; border-radius: 3px; }
+
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dow { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 0 4px 6px; }
+.day {
+  position: relative; min-height: 96px; border-radius: 8px; padding: 8px 8px 8px 10px;
+  background: var(--cell); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px;
+  cursor: crosshair; transition: transform .08s ease, box-shadow .08s ease;
+}
+.day.blank { background: transparent; border-color: transparent; cursor: default; }
+.day.painted { border-color: transparent; cursor: grab; }
+.day.painted::before { content: ""; position: absolute; inset: 0; border-radius: 8px; background: var(--c); }
+.day.painted > * { position: relative; }
+.day.dark-text { color: #1B1A17; }
+.day.light-text { color: #FFFFFF; }
+.day.preview { outline: 2px dashed var(--ink); outline-offset: -2px; }
+.day.dragging { opacity: .45; }
+.day.dropzone { transform: translateY(-2px); box-shadow: var(--shadow); }
+.day .num { font: 500 13px var(--mono); }
+.day .num .mon { font-size: 10px; opacity: .8; margin-left: 4px; text-transform: uppercase; letter-spacing: .06em; }
+.day .country-name { font: 600 11px var(--sans); letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.day .city-name { font: 500 13px var(--sans); }
+.day .note { font-size: 11px; opacity: .85; white-space: pre-wrap; word-break: break-word; }
+.day.today .num::after { content: "·"; margin-left: 4px; }
+.day.weekend:not(.painted) { background: var(--paper-2); }
+
+.pop {
+  position: absolute; z-index: 10; width: 230px; background: var(--cell); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px; box-shadow: var(--shadow); display: none; flex-direction: column; gap: 8px;
+}
+.pop.open { display: flex; }
+.pop label { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pop textarea { font: 13px var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; min-height: 54px; }
+.pop .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font: 500 12px var(--sans); padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
+.chip.active { border-color: var(--ink); }
+.pop .row { display: flex; gap: 6px; justify-content: flex-end; }
+.pop .row button { font: 500 12px var(--sans); background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.pop .row button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+footer { margin-top: 24px; display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; }
+footer button { font: 500 12px var(--sans); background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .day { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Winter East Asia Planner</h1>
+  <div class="range">27 Dec 2026 to 16 Jan 2027 · 21 days</div>
+  <div class="spacer"></div>
+  <div class="hint">Pick a country or city on the left, then click or drag across days to paint. Drag a painted day to move it. Double-click a day for city and notes. Shift-drag moves a whole run.</div>
+</header>
+
+<div class="app">
+  <aside class="rail">
+    <div class="panel">
+      <h2>Countries and cities</h2>
+      <div class="countries" id="countries"></div>
+      <div class="addrow">
+        <input type="color" id="newCountryColor" value="#7A5CC6" title="Country color">
+        <input type="text" id="newCountryName" placeholder="Add country" maxlength="24">
+        <button class="primary" id="addCountry">Add</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Tools</h2>
+      <div class="tool" id="eraserTool" tabindex="0"><span class="eraser"></span><span>Eraser</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="totals" id="totals"></div>
+    <div class="cal" id="cal"></div>
+    <footer>
+      <span id="saveState">Saved in this browser</span>
+      <button id="exportBtn">Copy plan as text</button>
+      <button id="resetBtn">Clear all days</button>
+    </footer>
+  </main>
+</div>
+
+<div class="pop" id="pop">
+  <label id="popTitle">Day</label>
+  <div class="chips" id="popCities"></div>
+  <label for="popNote">Note</label>
+  <textarea id="popNote" placeholder="Flight, hotel, plans..."></textarea>
+  <div class="row"><button id="popClose">Close</button><button class="primary" id="popSave">Save</button></div>
+</div>
+
+<script>
+(() => {
+  const START = new Date(2026, 11, 27);
+  const DAYS = 21;
+  const KEY = "winter-east-asia-planner-v1";
+
+  const defaultState = () => ({
+    countries: [
+      { id: "tw", name: "Taiwan", color: "#2E7D6B", cities: [{ id: "taipei", name: "Taipei", shade: 0 }] },
+      { id: "jp", name: "Japan", color: "#C63D3D", cities: [{ id: "tokyo", name: "Tokyo", shade: 0 }, { id: "osaka", name: "Osaka", shade: 1 }, { id: "kyoto", name: "Kyoto", shade: 2 }] },
+      { id: "kr", name: "South Korea", color: "#3563C9", cities: [{ id: "seoul", name: "Seoul", shade: 0 }, { id: "busan", name: "Busan", shade: 1 }] },
+    ],
+    days: Array.from({ length: DAYS }, () => ({ country: null, city: null, note: "" })),
+  });
+
+  let state = loadState();
+  let brush = { country: state.countries[0].id, city: null, eraser: false };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return defaultState();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  const dateOf = i => new Date(START.getFullYear(), START.getMonth(), START.getDate() + i);
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const countryById = id => state.countries.find(c => c.id === id);
+  const cityOf = (c, id) => c && c.cities.find(x => x.id === id);
+
+  function hexToHsl(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0; const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > .5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  function shadeColor(hex, shade) {
+    if (shade == null) return hex;
+    const [h, s, l] = hexToHsl(hex);
+    const steps = [0, 12, 22, -10, 30, 6];
+    const dl = steps[shade % steps.length];
+    return `hsl(${h.toFixed(0)} ${Math.max(20, s - shade * 6).toFixed(0)}% ${Math.min(88, Math.max(18, l + dl)).toFixed(0)}%)`;
+  }
+  function lightnessOf(css) {
+    if (css.startsWith("#")) return hexToHsl(css)[2];
+    const m = css.match(/hsl\([\d.]+ [\d.]+% ([\d.]+)%\)/);
+    return m ? parseFloat(m[1]) : 50;
+  }
+  function colorForDay(d) {
+    const c = countryById(d.country);
+    if (!c) return null;
+    const city = cityOf(c, d.city);
+    return city ? shadeColor(c.color, city.shade) : c.color;
+  }
+
+  function renderRail() {
+    const root = document.getElementById("countries");
+    root.innerHTML = "";
+    for (const c of state.countries) {
+      const row = el("div", "country" + (brush.country === c.id && !brush.city && !brush.eraser ? " active" : ""));
+      row.tabIndex = 0;
+      row.append(swatch(c.color), el("span", "name", c.name), el("span", "count", countDays(c.id) + "d"));
+      const del = el("button", "iconbtn", "×"); del.title = "Remove country";
+      del.onclick = e => { e.stopPropagation(); removeCountry(c.id); };
+      row.append(del);
+      row.onclick = () => setBrush(c.id, null);
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBrush(c.id, null); } };
+      root.append(row);
+
+      const cities = el("div", "cities");
+      for (const city of c.cities) {
+        const cr = el("div", "city" + (brush.country === c.id && brush.city === city.id && !brush.eraser ? " active" : ""));
+        cr.tabIndex = 0;
+        cr.append(swatch(shadeColor(c.color, city.shade)), el("span", "name", city.name), el("span", "count", countDays(c.id, city.id) + "d"));
+        const cd = el("button", "iconbtn", "×"); cd.title = "Remove city";
+        cd.onclick = e => { e.stopPropagation(); removeCity(c.id, city.id); };
+        cr.append(cd);
+        cr.onclick = () => setBrush(c.id, city.id);
+        cr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBrush(c.id, city.id); } };
+        cities.append(cr);
+      }
+      const add = el("div", "addrow");
+      const inp = el("input"); inp.type = "text"; inp.placeholder = "Add city"; inp.maxLength = 24;
+      const btn = el("button", "primary", "+");
+      const commit = () => { if (inp.value.trim()) { addCity(c.id, inp.value.trim()); } };
+      btn.onclick = commit;
+      inp.onkeydown = e => { if (e.key === "Enter") commit(); };
+      add.append(inp, btn);
+      cities.append(add);
+      root.append(cities);
+    }
+    document.getElementById("eraserTool").classList.toggle("active", brush.eraser);
+  }
+
+  function renderTotals() {
+    const root = document.getElementById("totals");
+    root.innerHTML = "";
+    let used = 0;
+    for (const c of state.countries) {
+      const n = countDays(c.id); used += n;
+      const t = el("div", "tot");
+      const bar = el("div", "bar"); bar.style.background = c.color;
+      t.append(bar, el("b", "", n), el("span", "", c.name));
+      root.append(t);
+    }
+    const t = el("div", "tot");
+    const bar = el("div", "bar"); bar.style.background = "var(--line)";
+    t.append(bar, el("b", "", DAYS - used), el("span", "", "unplanned"));
+    root.append(t);
+  }
+
+  function renderCal() {
+    const root = document.getElementById("cal");
+    root.innerHTML = "";
+    for (const d of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]) root.append(el("div", "dow", d));
+    const lead = START.getDay();
+    for (let i = 0; i < lead; i++) root.append(el("div", "day blank"));
+    const today = new Date(); today.setHours(0,0,0,0);
+    for (let i = 0; i < DAYS; i++) {
+      const dt = dateOf(i), d = state.days[i];
+      const cell = el("div", "day");
+      cell.dataset.i = i;
+      if (dt.getDay() === 0 || dt.getDay() === 6) cell.classList.add("weekend");
+      if (dt.getTime() === today.getTime()) cell.classList.add("today");
+      const num = el("div", "num", String(dt.getDate()));
+      if (dt.getDate() === 1 || i === 0) num.append(el("span", "mon", MONTHS[dt.getMonth()]));
+      cell.append(num);
+      const color = colorForDay(d);
+      if (color) {
+        cell.classList.add("painted");
+        cell.style.setProperty("--c", color);
+        cell.classList.add(lightnessOf(color) > 60 ? "dark-text" : "light-text");
+        const c = countryById(d.country), city = cityOf(c, d.city);
+        cell.append(el("div", "country-name", c.name));
+        if (city) cell.append(el("div", "city-name", city.name));
+      }
+      if (d.note) cell.append(el("div", "note", d.note));
+      root.append(cell);
+    }
+  }
+
+  function render() { renderRail(); renderTotals(); renderCal(); save(); }
+
+  function countDays(cid, cityId) {
+    return state.days.filter(d => d.country === cid && (cityId == null || d.city === cityId)).length;
+  }
+  function setBrush(country, city) { brush = { country, city, eraser: false }; renderRail(); }
+  function slug(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6); }
+  function addCountry(name, color) {
+    state.countries.push({ id: slug(name), name, color, cities: [] });
+    render();
+  }
+  function removeCountry(id) {
+    const c = countryById(id);
+    if (!confirm(`Remove ${c.name} and clear its ${countDays(id)} days?`)) return;
+    state.countries = state.countries.filter(x => x.id !== id);
+    for (const d of state.days) if (d.country === id) { d.country = null; d.city = null; }
+    if (brush.country === id) brush = { country: state.countries[0]?.id ?? null, city: null, eraser: false };
+    render();
+  }
+  function addCity(cid, name) {
+    const c = countryById(cid);
+    const used = new Set(c.cities.map(x => x.shade));
+    let shade = 0; while (used.has(shade)) shade++;
+    c.cities.push({ id: slug(name), name, shade });
+    render();
+  }
+  function removeCity(cid, cityId) {
+    const c = countryById(cid);
+    c.cities = c.cities.filter(x => x.id !== cityId);
+    for (const d of state.days) if (d.city === cityId) d.city = null;
+    if (brush.city === cityId) brush.city = null;
+    render();
+  }
+
+  function paint(i) {
+    const d = state.days[i];
+    if (brush.eraser) { d.country = null; d.city = null; return; }
+    if (!brush.country) return;
+    d.country = brush.country; d.city = brush.city;
+  }
+
+  const cal = document.getElementById("cal");
+  let drag = null;
+
+  const cellAt = (x, y) => document.elementFromPoint(x, y)?.closest(".day:not(.blank)");
+  const idx = cell => cell ? Number(cell.dataset.i) : null;
+
+  function runAround(i) {
+    const d = state.days[i];
+    let a = i, b = i;
+    const same = j => state.days[j].country === d.country && state.days[j].city === d.city;
+    while (a > 0 && same(a - 1)) a--;
+    while (b < DAYS - 1 && same(b + 1)) b++;
+    return [a, b];
+  }
+
+  cal.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const cell = e.target.closest(".day:not(.blank)");
+    if (!cell) return;
+    closePop();
+    const i = idx(cell);
+    const painted = cell.classList.contains("painted");
+    if (painted && !brush.eraser) {
+      const [a, b] = e.shiftKey ? runAround(i) : [i, i];
+      drag = { kind: "move", from: a, len: b - a + 1, grab: i - a, moved: false, start: [e.clientX, e.clientY],
+               payload: state.days.slice(a, b + 1).map(d => ({ ...d })) };
+    } else {
+      drag = { kind: "paint", anchor: i, last: i, moved: false };
+      paint(i); render();
+    }
+    cal.setPointerCapture(e.pointerId);
+  });
+
+  cal.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const cell = cellAt(e.clientX, e.clientY);
+    const i = idx(cell);
+    if (drag.kind === "paint") {
+      if (i == null || i === drag.last) return;
+      drag.moved = true; drag.last = i;
+      const [a, b] = [Math.min(drag.anchor, i), Math.max(drag.anchor, i)];
+      for (let j = a; j <= b; j++) paint(j);
+      render();
+    } else {
+      const dist = Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]);
+      if (dist < 6 && !drag.moved) return;
+      drag.moved = true;
+      document.querySelectorAll(".day.preview, .day.dragging").forEach(x => x.classList.remove("preview", "dragging"));
+      for (let j = drag.from; j < drag.from + drag.len; j++) cal.querySelector(`.day[data-i="${j}"]`)?.classList.add("dragging");
+      if (i == null) return;
+      const target = clampTarget(i - drag.grab, drag.len);
+      for (let j = target; j < target + drag.len; j++) cal.querySelector(`.day[data-i="${j}"]`)?.classList.add("preview");
+      drag.target = target;
+    }
+  });
+
+  const clampTarget = (t, len) => Math.max(0, Math.min(DAYS - len, t));
+
+  function endDrag(e) {
+    if (!drag) return;
+    if (drag.kind === "move" && drag.moved && drag.target != null && drag.target !== drag.from) {
+      moveRun(drag.from, drag.len, drag.target, drag.payload);
+    }
+    drag = null;
+    render();
+  }
+  cal.addEventListener("pointerup", endDrag);
+  cal.addEventListener("pointercancel", endDrag);
+
+  function moveRun(from, len, to, payload) {
+    const displaced = state.days.slice(to, to + len).map(d => ({ ...d }));
+    for (let j = 0; j < len; j++) state.days[from + j] = { country: null, city: null, note: "" };
+    for (let j = 0; j < len; j++) state.days[to + j] = payload[j];
+    const vacated = [];
+    for (let j = from; j < from + len; j++) if (j < to || j >= to + len) vacated.push(j);
+    let k = 0;
+    for (let j = 0; j < len; j++) {
+      const idxJ = to + j;
+      const wasInSource = idxJ >= from && idxJ < from + len;
+      if (wasInSource) continue;
+      if (vacated[k] != null) state.days[vacated[k++]] = displaced[j];
+    }
+  }
+
+  const pop = document.getElementById("pop");
+  let popIndex = null;
+  cal.addEventListener("dblclick", e => {
+    const cell = e.target.closest(".day:not(.blank)");
+    if (!cell) return;
+    openPop(idx(cell), cell);
+  });
+  function openPop(i, cell) {
+    popIndex = i;
+    const d = state.days[i], dt = dateOf(i);
+    document.getElementById("popTitle").textContent = `${dt.getDate()} ${MONTHS[dt.getMonth()]}` + (d.country ? ` · ${countryById(d.country).name}` : "");
+    const chips = document.getElementById("popCities");
+    chips.innerHTML = "";
+    const c = countryById(d.country);
+    if (c) {
+      const none = el("button", "chip" + (d.city ? "" : " active"), "No city");
+      none.onclick = () => { d.city = null; render(); openPop(i, cal.querySelector(`.day[data-i="${i}"]`)); };
+      chips.append(none);
+      for (const city of c.cities) {
+        const b = el("button", "chip" + (d.city === city.id ? " active" : ""), city.name);
+        b.style.borderColor = shadeColor(c.color, city.shade);
+        b.onclick = () => { d.city = city.id; render(); openPop(i, cal.querySelector(`.day[data-i="${i}"]`)); };
+        chips.append(b);
+      }
+    } else {
+      chips.append(el("span", "hint", "Paint a country first to pick a city."));
+    }
+    document.getElementById("popNote").value = d.note || "";
+    const r = cell.getBoundingClientRect();
+    pop.style.left = Math.min(window.scrollX + r.left, window.scrollX + window.innerWidth - 250) + "px";
+    pop.style.top = window.scrollY + r.bottom + 6 + "px";
+    pop.classList.add("open");
+    document.getElementById("popNote").focus();
+  }
+  function closePop() { pop.classList.remove("open"); popIndex = null; }
+  document.getElementById("popSave").onclick = () => {
+    if (popIndex != null) { state.days[popIndex].note = document.getElementById("popNote").value.trim(); }
+    closePop(); render();
+  };
+  document.getElementById("popClose").onclick = closePop;
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+
+  document.getElementById("addCountry").onclick = () => {
+    const name = document.getElementById("newCountryName").value.trim();
+    if (!name) return;
+    addCountry(name, document.getElementById("newCountryColor").value);
+    document.getElementById("newCountryName").value = "";
+  };
+  document.getElementById("newCountryName").onkeydown = e => { if (e.key === "Enter") document.getElementById("addCountry").onclick(); };
+  const eraser = document.getElementById("eraserTool");
+  eraser.onclick = () => { brush.eraser = !brush.eraser; renderRail(); };
+  eraser.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); eraser.onclick(); } };
+
+  document.getElementById("resetBtn").onclick = () => {
+    if (!confirm("Clear every painted day and note?")) return;
+    state.days = defaultState().days; render();
+  };
+  document.getElementById("exportBtn").onclick = async () => {
+    const lines = [];
+    let i = 0;
+    while (i < DAYS) {
+      const d = state.days[i];
+      if (!d.country) { i++; continue; }
+      const [a, b] = runAround(i);
+      const c = countryById(d.country), city = cityOf(c, d.city);
+      const fa = dateOf(a), fb = dateOf(b);
+      const span = a === b ? `${fa.getDate()} ${MONTHS[fa.getMonth()]}` : `${fa.getDate()} ${MONTHS[fa.getMonth()]} to ${fb.getDate()} ${MONTHS[fb.getMonth()]}`;
+      lines.push(`${span}: ${c.name}${city ? " / " + city.name : ""} (${b - a + 1}d)`);
+      i = b + 1;
+    }
+    const text = lines.join("\n") || "Nothing planned yet.";
+    try { await navigator.clipboard.writeText(text); flash("Copied"); } catch (e) { alert(text); }
+  };
+  function flash(msg) {
+    const s = document.getElementById("saveState"); const old = s.textContent;
+    s.textContent = msg; setTimeout(() => s.textContent = old, 1500);
+  }
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function swatch(color) { const s = el("span", "swatch"); s.style.background = color; return s; }
+
+  render();
+})();
+</script>
+</body>
+</html>
