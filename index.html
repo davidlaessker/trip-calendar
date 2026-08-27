@@ -41,7 +41,9 @@ body {
 }
 header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 20px; }
 h1 { font-family: var(--display); font-weight: 500; font-size: 34px; margin: 0; letter-spacing: -.01em; }
-.range { font-family: var(--mono); color: var(--muted); font-size: 13px; }
+.range { font-family: var(--mono); color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.range select { font: 13px var(--mono); color: var(--ink); background: var(--cell); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; cursor: pointer; }
+.range select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .spacer { flex: 1; }
 .hint { color: var(--muted); font-size: 12px; max-width: 46ch; }
 
@@ -135,9 +137,14 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 <body>
 <header>
   <h1>Winter East Asia Planner</h1>
-  <div class="range">27 Dec 2026 to 16 Jan 2027 · 21 days</div>
+  <div class="range">
+    <select id="startDay" title="Start day"></select><select id="startMonth" title="Start month"></select>
+    <span>to</span>
+    <select id="endDay" title="End day"></select><select id="endMonth" title="End month"></select>
+    <span id="dayCount"></span>
+  </div>
   <div class="spacer"></div>
-  <div class="hint">Pick a country or city on the left, then click or drag across days to paint. Drag a painted day to move it. Double-click a day for city and notes. Shift-drag moves a whole run. Travel day marks a flight with ✈.</div>
+  <div class="hint">Pick a country or city on the left, then click or drag across days to paint. Drag a painted day to move it. Double-click a day for city and notes. Shift-drag moves a whole run. Flight and train tools mark a day with ✈ or 🚆.</div>
 </header>
 
 <div class="app">
@@ -153,7 +160,8 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     </div>
     <div class="panel">
       <h2>Tools</h2>
-      <div class="tool" id="travelTool" tabindex="0"><span class="plane">✈</span><span>Travel day</span></div>
+      <div class="tool" data-travel="plane" tabindex="0"><span class="plane">✈</span><span>Flight day</span></div>
+      <div class="tool" data-travel="train" tabindex="0"><span class="plane">🚆</span><span>Train day</span></div>
       <div class="tool" id="eraserTool" tabindex="0"><span class="eraser"></span><span>Eraser</span></div>
     </div>
   </aside>
@@ -179,9 +187,10 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 
 <script>
 (() => {
-  const START = new Date(2026, 11, 27);
-  const DAYS = 21;
   const KEY = "winter-east-asia-planner-v1";
+  const LEGACY_START = "2026-12-27";
+  const MONTH_CHOICES = monthChoices(2026, 9, 2027, 12);
+  let START, DAYS;
 
   const defaultState = () => ({
     countries: [
@@ -189,24 +198,91 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
       { id: "jp", name: "Japan", color: "#C63D3D", cities: [{ id: "tokyo", name: "Tokyo", shade: 0 }, { id: "osaka", name: "Osaka", shade: 1 }, { id: "kyoto", name: "Kyoto", shade: 2 }] },
       { id: "kr", name: "South Korea", color: "#3563C9", cities: [{ id: "seoul", name: "Seoul", shade: 0 }, { id: "busan", name: "Busan", shade: 1 }] },
     ],
-    days: Array.from({ length: DAYS }, () => ({ country: null, city: null, note: "" })),
+    range: { start: "2026-12-27", end: "2027-01-16" },
+    byDate: {},
   });
+  const blankDay = () => ({ country: null, city: null, note: "", travel: false });
 
   let state = loadState();
-  let brush = { country: state.countries[0].id, city: null, eraser: false, travel: false };
+  const TRAVEL = { plane: "✈", train: "🚆" };
+  const travelGlyph = d => TRAVEL[d.travel === true ? "plane" : d.travel];
+  let brush = { country: state.countries[0].id, city: null, eraser: false, travel: null };
 
   function loadState() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return migrate(JSON.parse(raw));
     } catch (e) {}
     return defaultState();
   }
+  function migrate(loaded) {
+    if (loaded.byDate) return loaded;
+    const byDate = {};
+    (loaded.days || []).forEach((d, i) => { byDate[isoKey(addDays(parseIso(LEGACY_START), i))] = d; });
+    return { countries: loaded.countries, range: { start: LEGACY_START, end: "2027-01-16" }, byDate };
+  }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    syncDaysToStore();
+    const { countries, range, byDate } = state;
+    try { localStorage.setItem(KEY, JSON.stringify({ countries, range, byDate })); } catch (e) {}
+  }
+  function syncDaysToStore() {
+    state.days.forEach((d, i) => { state.byDate[isoKey(dateOf(i))] = d; });
+  }
+  function applyRange() {
+    START = parseIso(state.range.start);
+    DAYS = Math.round((parseIso(state.range.end) - START) / 86400000) + 1;
+    state.days = Array.from({ length: DAYS }, (_, i) => state.byDate[isoKey(dateOf(i))] || blankDay());
+  }
+  function setRange(start, end) {
+    syncDaysToStore();
+    if (parseIso(end) < parseIso(start)) end = start;
+    state.range = { start, end };
+    applyRange();
+    render();
   }
 
-  const dateOf = i => new Date(START.getFullYear(), START.getMonth(), START.getDate() + i);
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function isoKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  function parseIso(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function monthChoices(y0, m0, y1, m1) {
+    const out = [];
+    for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m++) { if (m > 12) { m = 1; y++; } out.push({ y, m }); }
+    return out;
+  }
+  const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
+
+  function renderRange() {
+    const fill = (dayId, monthId, iso) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      const monthSel = document.getElementById(monthId), daySel = document.getElementById(dayId);
+      monthSel.innerHTML = "";
+      for (const c of MONTH_CHOICES) {
+        const o = el("option", "", `${MONTHS[c.m - 1]} ${c.y}`); o.value = `${c.y}-${pad(c.m)}`;
+        if (c.y === y && c.m === m) o.selected = true;
+        monthSel.append(o);
+      }
+      daySel.innerHTML = "";
+      for (let i = 1; i <= daysInMonth(y, m); i++) {
+        const o = el("option", "", String(i)); o.value = pad(i); if (i === d) o.selected = true; daySel.append(o);
+      }
+    };
+    fill("startDay", "startMonth", state.range.start);
+    fill("endDay", "endMonth", state.range.end);
+    document.getElementById("dayCount").textContent = `· ${DAYS} days`;
+  }
+  function readRange() {
+    const pick = (dayId, monthId) => {
+      const [y, m] = document.getElementById(monthId).value.split("-").map(Number);
+      const d = Math.min(Number(document.getElementById(dayId).value), daysInMonth(y, m));
+      return `${y}-${pad(m)}-${pad(d)}`;
+    };
+    setRange(pick("startDay", "startMonth"), pick("endDay", "endMonth"));
+  }
+  for (const id of ["startDay", "startMonth", "endDay", "endMonth"]) document.getElementById(id).onchange = readRange;
+
+  const dateOf = i => addDays(START, i);
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const countryById = id => state.countries.find(c => c.id === id);
   const cityOf = (c, id) => c && c.cities.find(x => x.id === id);
@@ -282,7 +358,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
       root.append(cities);
     }
     document.getElementById("eraserTool").classList.toggle("active", brush.eraser);
-    document.getElementById("travelTool").classList.toggle("active", brush.travel);
+    document.querySelectorAll("[data-travel]").forEach(t => t.classList.toggle("active", brush.travel === t.dataset.travel));
   }
 
   function renderTotals() {
@@ -327,18 +403,18 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
         cell.append(el("div", "country-name", c.name));
         if (city) cell.append(el("div", "city-name", city.name));
       }
-      if (d.travel) { const pm = el("div", "plane-mark", "✈"); pm.title = "Travel day"; cell.append(pm); }
+      if (d.travel) { const pm = el("div", "plane-mark", travelGlyph(d)); pm.title = "Travel day"; cell.append(pm); }
       if (d.note) cell.append(el("div", "note", d.note));
       root.append(cell);
     }
   }
 
-  function render() { renderRail(); renderTotals(); renderCal(); save(); }
+  function render() { renderRange(); renderRail(); renderTotals(); renderCal(); save(); }
 
   function countDays(cid, cityId) {
     return state.days.filter(d => d.country === cid && (cityId == null || d.city === cityId)).length;
   }
-  function setBrush(country, city) { brush = { country, city, eraser: false, travel: false }; renderRail(); }
+  function setBrush(country, city) { brush = { country, city, eraser: false, travel: null }; renderRail(); }
   function slug(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6); }
   function addCountry(name, color) {
     state.countries.push({ id: slug(name), name, color, cities: [] });
@@ -349,7 +425,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     if (!confirm(`Remove ${c.name} and clear its ${countDays(id)} days?`)) return;
     state.countries = state.countries.filter(x => x.id !== id);
     for (const d of state.days) if (d.country === id) { d.country = null; d.city = null; }
-    if (brush.country === id) brush = { country: state.countries[0]?.id ?? null, city: null, eraser: false, travel: false };
+    if (brush.country === id) brush = { country: state.countries[0]?.id ?? null, city: null, eraser: false, travel: null };
     render();
   }
   function addCity(cid, name) {
@@ -395,7 +471,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
     if (!cell) return;
     closePop();
     const i = idx(cell);
-    if (brush.travel) { state.days[i].travel = !state.days[i].travel; render(); return; }
+    if (brush.travel) { const d = state.days[i]; d.travel = travelGlyph(d) === TRAVEL[brush.travel] ? null : brush.travel; render(); return; }
     const painted = cell.classList.contains("painted");
     if (painted && !brush.eraser) {
       const [a, b] = e.shiftKey ? runAround(i) : [i, i];
@@ -446,7 +522,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
 
   function moveRun(from, len, to, payload) {
     const displaced = state.days.slice(to, to + len).map(d => ({ ...d }));
-    for (let j = 0; j < len; j++) state.days[from + j] = { country: null, city: null, note: "", travel: false };
+    for (let j = 0; j < len; j++) state.days[from + j] = blankDay();
     for (let j = 0; j < len; j++) state.days[to + j] = payload[j];
     const vacated = [];
     for (let j = from; j < from + len; j++) if (j < to || j >= to + len) vacated.push(j);
@@ -509,15 +585,17 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   };
   document.getElementById("newCountryName").onkeydown = e => { if (e.key === "Enter") document.getElementById("addCountry").onclick(); };
   const eraser = document.getElementById("eraserTool");
-  eraser.onclick = () => { brush.eraser = !brush.eraser; brush.travel = false; renderRail(); };
-  const travel = document.getElementById("travelTool");
-  travel.onclick = () => { brush.travel = !brush.travel; brush.eraser = false; renderRail(); };
-  travel.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); travel.onclick(); } };
+  eraser.onclick = () => { brush.eraser = !brush.eraser; brush.travel = null; renderRail(); };
+  document.querySelectorAll("[data-travel]").forEach(t => {
+    const kind = t.dataset.travel;
+    t.onclick = () => { brush.travel = brush.travel === kind ? null : kind; brush.eraser = false; renderRail(); };
+    t.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); t.onclick(); } };
+  });
   eraser.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); eraser.onclick(); } };
 
   document.getElementById("resetBtn").onclick = () => {
     if (!confirm("Clear every painted day and note?")) return;
-    state.days = defaultState().days; render();
+    state.byDate = {}; state.days = Array.from({ length: DAYS }, blankDay); render();
   };
   document.getElementById("exportBtn").onclick = async () => {
     const lines = [];
@@ -529,8 +607,8 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
       const c = countryById(d.country), city = cityOf(c, d.city);
       const fa = dateOf(a), fb = dateOf(b);
       const span = a === b ? `${fa.getDate()} ${MONTHS[fa.getMonth()]}` : `${fa.getDate()} ${MONTHS[fa.getMonth()]} to ${fb.getDate()} ${MONTHS[fb.getMonth()]}`;
-      const flights = state.days.slice(a, b + 1).map((x, k) => x.travel ? dateOf(a + k).getDate() : null).filter(Boolean);
-      lines.push(`${span}: ${c.name}${city ? " / " + city.name : ""} (${b - a + 1}d)${flights.length ? " ✈ " + flights.join(", ") : ""}`);
+      const marks = state.days.slice(a, b + 1).map((x, k) => x.travel ? travelGlyph(x) + " " + dateOf(a + k).getDate() : null).filter(Boolean);
+      lines.push(`${span}: ${c.name}${city ? " / " + city.name : ""} (${b - a + 1}d)${marks.length ? " " + marks.join(", ") : ""}`);
       i = b + 1;
     }
     const text = lines.join("\n") || "Nothing planned yet.";
@@ -549,6 +627,7 @@ footer button { font: 500 12px var(--sans); background: none; border: 1px solid 
   }
   function swatch(color) { const s = el("span", "swatch"); s.style.background = color; return s; }
 
+  applyRange();
   render();
 })();
 </script>
